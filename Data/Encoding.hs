@@ -28,7 +28,7 @@ import Data.Encoding.ByteSource
 import Data.Encoding.ByteSink
 import Data.Encoding.Exception
 
-import Data.Sequence
+import qualified Data.Sequence as Seq
 import Data.Foldable(toList)
 import Data.Char
 
@@ -101,10 +101,10 @@ recode :: (Encoding enc1,Encoding enc2,ByteSource m,ByteSink m) => enc1 -> enc2 
 recode e1 e2 = untilM_ sourceEmpty (decodeChar e1 >>= encodeChar e2)
 
 encodeString :: Encoding enc => enc -> String -> String
-encodeString e str = toList $ viewl $ execState (encode e str) empty
+encodeString e str = toList $ Seq.viewl $ execState (encode e str) Seq.empty
 
 encodeStringExplicit :: Encoding enc => enc -> String -> Either EncodingException String
-encodeStringExplicit e str = execStateT (encode e str) empty >>= return.toList.viewl
+encodeStringExplicit e str = execStateT (encode e str) Seq.empty >>= return.toList.Seq.viewl
 
 decodeString :: Encoding enc => enc -> String -> String
 decodeString e str = evalState (decode e) str
