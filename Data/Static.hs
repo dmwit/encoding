@@ -1,6 +1,8 @@
 {-# LANGUAGE MagicHash,FlexibleInstances,BangPatterns,CPP #-}
 module Data.Static where
 
+#include "MachDeps.h"
+
 import GHC.Exts
 import GHC.Word
 import Data.Word
@@ -15,14 +17,26 @@ instance StaticElement Word8 where
     extract addr i = W8# (indexWord8OffAddr# addr i)
     gen w = [w]
 
+-- 'gen' lays the tables out little-endian whatever the build machine, so a
+-- big-endian one has to swap the bytes it reads.
+fromLE16 :: Word16 -> Word16
+fromLE32 :: Word32 -> Word32
+#ifdef WORDS_BIGENDIAN
+fromLE16 = byteSwap16
+fromLE32 = byteSwap32
+#else
+fromLE16 = id
+fromLE32 = id
+#endif
+
 instance StaticElement Word16 where
-    extract addr i = W16# (indexWord16OffAddr# addr i)
+    extract addr i = fromLE16 (W16# (indexWord16OffAddr# addr i))
     gen w = let r1 = fromIntegral w
                 r2 = fromIntegral $ w `shiftR` 8
             in [r1,r2]
 
 instance StaticElement Word32 where
-    extract addr i = W32# (indexWord32OffAddr# addr i)
+    extract addr i = fromLE32 (W32# (indexWord32OffAddr# addr i))
     gen w = let r1 = fromIntegral w
                 r2 = fromIntegral $ w `shiftR`  8
                 r3 = fromIntegral $ w `shiftR` 16
@@ -30,30 +44,17 @@ instance StaticElement Word32 where
             in [r1,r2,r3,r4]
 
 instance StaticElement Char where
-    extract addr i = C# (indexWideCharOffAddr# addr i)
+    extract addr i = chr (fromIntegral (extract addr i :: Word32))
     gen c = gen (fromIntegral (ord c)::Word32)
 
 instance StaticElement (Maybe Char) where
-    extract addr i = let !v = indexWord32OffAddr# addr i
-#if __GLASGOW_HASKELL__ < 708
-                     in if eqWord# v (int2Word# 4294967295#) -- -1 in Word32
-#elif __GLASGOW_HASKELL__ < 902
-                     in if isTrue# (eqWord# v (int2Word# 4294967295#)) -- -1 in Word32
-#else
-                     in if isTrue# (eqWord32# v (wordToWord32# (int2Word# 4294967295#))) -- -1 in Word32
-#endif
+    extract addr i = let v = extract addr i :: Word32
+                     in if v == complement 0
                         then Nothing
-#if __GLASGOW_HASKELL__ < 902
-                        else (if (I# (word2Int# v)) > 0x10FFFF
-                              then error (show (I# (word2Int# v))++" is not a valid char ("++show (I# i)++")")
-                              else Just (chr (I# (word2Int# v)))
+                        else (if v > 0x10FFFF
+                              then error (show v++" is not a valid char ("++show (I# i)++")")
+                              else Just (chr (fromIntegral v))
                              )
-#else
-                        else (if (I# (int32ToInt# (word32ToInt32# v))) > 0x10FFFF
-                              then error (show (I# (int32ToInt# (word32ToInt32# v)))++" is not a valid char ("++show (I# i)++")")
-                              else Just (chr (I#  (int32ToInt# (word32ToInt32# v))))
-                             )
-#endif
 
     gen Nothing = gen (complement (0 :: Word32))
     gen (Just c) = gen (fromIntegral (ord c)::Word32)
