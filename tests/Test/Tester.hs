@@ -9,6 +9,7 @@ import Data.Char
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as LBS
 import Test.QuickCheck hiding (Testable)
+import qualified Test.QuickCheck as QC
 import Prelude hiding (readFile)
 import System.IO.Encoding
 
@@ -53,10 +54,15 @@ charGen = let
     threeByte = choose (0x010000,0x10FFFF) >>= return.chr
     in frequency [(40,ascii),(30,oneByte),(20,twoByte),(10,threeByte)]
 
-quickCheckEncoding :: Encoding enc => enc -> IO ()
+quickCheckEncoding :: Encoding enc => enc -> IO Bool
 quickCheckEncoding e = do
-  quickCheck (encodingIdentity e)
-  quickCheck (decodingIdentity e)
+  enc <- check (encodingIdentity e)
+  dec <- check (decodingIdentity e)
+  return (enc && dec)
+
+-- | Run a property and tell whether it passed.
+check :: QC.Testable prop => prop -> IO Bool
+check prop = fmap isSuccess (quickCheckResult prop)
 
 encodingIdentity :: Encoding enc => enc -> Property
 encodingIdentity e

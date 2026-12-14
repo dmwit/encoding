@@ -27,45 +27,31 @@ import Test.HUnit
 import Test.QuickCheck
 import Data.Char (ord)
 
-identityTests :: IO ()
-identityTests = do
-  putStrLn "for UTF8..."
-  quickCheckEncoding UTF8Strict
-  putStrLn "for UTF16..."
-  quickCheckEncoding UTF16BE
-  quickCheckEncoding UTF16LE
-  putStrLn "for UTF32..."
-  quickCheck $ encodingIdentity UTF32
-  putStrLn "for ISO88592..."
-  quickCheckEncoding ISO88592
-  putStrLn "for ISO88593..."
-  quickCheckEncoding ISO88593
-  putStrLn "for ISO88594..."
-  quickCheckEncoding ISO88594
-  putStrLn "for ISO88595..."
-  quickCheckEncoding ISO88595
-  putStrLn "for ISO88596..."
-  quickCheckEncoding ISO88596
-  putStrLn "for ISO88597..."
-  quickCheckEncoding ISO88597
-  putStrLn "for ISO88598..."
-  quickCheckEncoding ISO88598
-  putStrLn "for ISO88599..."
-  quickCheckEncoding ISO88599
-  putStrLn "for ISO885910..."
-  quickCheckEncoding ISO885910
-  putStrLn "for ISO885911..."
-  quickCheckEncoding ISO885911
-  putStrLn "for ISO885913..."
-  quickCheckEncoding ISO885913
-  putStrLn "for ISO885914..."
-  quickCheckEncoding ISO885914
-  putStrLn "for Punycode..."
-  quickCheck $ encodingIdentity punycode
-  putStrLn "for GB18030"
-  quickCheck $ encodingIdentity GB18030
-  putStrLn "for CP437"
-  quickCheck $ encodingIdentity CP437
+identityTests :: IO Bool
+identityTests = fmap and $ mapM run
+  [ ("UTF8...", [quickCheckEncoding UTF8Strict])
+  , ("UTF16...", [quickCheckEncoding UTF16BE, quickCheckEncoding UTF16LE])
+  , ("UTF32...", [check $ encodingIdentity UTF32])
+  , ("ISO88592...", [quickCheckEncoding ISO88592])
+  , ("ISO88593...", [quickCheckEncoding ISO88593])
+  , ("ISO88594...", [quickCheckEncoding ISO88594])
+  , ("ISO88595...", [quickCheckEncoding ISO88595])
+  , ("ISO88596...", [quickCheckEncoding ISO88596])
+  , ("ISO88597...", [quickCheckEncoding ISO88597])
+  , ("ISO88598...", [quickCheckEncoding ISO88598])
+  , ("ISO88599...", [quickCheckEncoding ISO88599])
+  , ("ISO885910...", [quickCheckEncoding ISO885910])
+  , ("ISO885911...", [quickCheckEncoding ISO885911])
+  , ("ISO885913...", [quickCheckEncoding ISO885913])
+  , ("ISO885914...", [quickCheckEncoding ISO885914])
+  , ("Punycode...", [check $ encodingIdentity punycode])
+  , ("GB18030", [check $ encodingIdentity GB18030])
+  , ("CP437", [check $ encodingIdentity CP437])
+  ]
+  where
+    run (name, checks) = do
+      putStrLn ("for " ++ name)
+      fmap and (sequence checks)
 
 utf8Tests :: Test
 utf8Tests = TestList $ map test $ concat
