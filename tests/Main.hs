@@ -1,4 +1,5 @@
 import Control.Monad
+import System.Exit
 import Test.HUnit
 import Test.Tests
 
@@ -12,7 +13,11 @@ hunitTests =
     ]
 
 main = do
-    identityTests
-    forM_ hunitTests $ \(name, test) -> do
+    identitiesPassed <- identityTests
+    counts <- forM hunitTests $ \(name, test) -> do
         putStrLn $ "running " ++ name
-        runTestTT test >>= print
+        c <- runTestTT test
+        print c
+        return c
+    let hunitPassed = all (\c -> errors c == 0 && failures c == 0) counts
+    unless (identitiesPassed && hunitPassed) exitFailure
